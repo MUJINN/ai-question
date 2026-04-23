@@ -1,0 +1,192 @@
+{
+  "name": "智能命题",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ai_group/ai-question",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -496,
+        -112
+      ],
+      "id": "3f24018f-f330-450e-8aab-09df55e3abae",
+      "name": "Webhook",
+      "webhookId": "1c339049-8311-4d82-b537-3ce4022fa6bd"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f8c45de0-dbd5-4c64-a0f2-d301689da4db",
+              "name": "",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "947bbbeb-bf1c-4ac3-ba25-bdb71841a86f",
+              "name": "",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "7b50c7f9-69d8-4871-bc30-baffdae88199",
+              "name": "",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "c95f7c4f-18e7-4f3a-86ba-20ecd15466da",
+              "name": "",
+              "value": "",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -288,
+        -112
+      ],
+      "id": "44c87a57-e7e7-4bdc-bb41-81af7c542283",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "model": "doubao-seed-2.0-pro",
+        "messages": {
+          "messageValues": []
+        },
+        "options": {}
+      },
+      "type": "CUSTOM.mind",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        -112
+      ],
+      "id": "d13b7c4e-41ef-4736-8eed-1f13de2933c8",
+      "name": "Mind API",
+      "credentials": {
+        "mindApi": {
+          "id": "Sr4mkJLovCgcq0Ys",
+          "name": "Mind account 7"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": "glm-4.7",
+        "messages": {
+          "messageValues": []
+        },
+        "options": {}
+      },
+      "type": "CUSTOM.mind",
+      "typeVersion": 1,
+      "position": [
+        128,
+        -112
+      ],
+      "id": "01cd5eea-882f-4bcd-b7d4-714e9c2eaf76",
+      "name": "Mind API1",
+      "credentials": {
+        "mindApi": {
+          "id": "Sr4mkJLovCgcq0Ys",
+          "name": "Mind account 7"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d9ee9dbd-0b9d-4d47-beaa-44b085ba5531",
+              "name": "",
+              "value": "",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        336,
+        -112
+      ],
+      "id": "037c350d-2de2-4954-b8c0-670089fd7640",
+      "name": "Edit Fields1"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Mind API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mind API": {
+      "main": [
+        [
+          {
+            "node": "Mind API1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mind API1": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "fb8b7812-02fc-4ea4-9f02-6f5b469839b9",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "f9c5af66569f69179684c38f59102e50a5f7f957c85a29105bfa13e4043a12b6"
+  },
+  "id": "1ES6Gw9sFvTGu11U",
+  "tags": []
+}

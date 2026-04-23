@@ -1,0 +1,641 @@
+{
+  "name": "智能命题-优化版v2.1",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ai_group/ai-question",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [-700, 0],
+      "id": "webhook-input",
+      "name": "Webhook接收请求",
+      "webhookId": "1c339049-8311-4d82-b537-3ce4022fa6bd"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "param-subject",
+              "name": "subject",
+              "value": "={{ $json.body.subject }}",
+              "type": "string"
+            },
+            {
+              "id": "param-grade",
+              "name": "grade",
+              "value": "={{ $json.body.grade }}",
+              "type": "string"
+            },
+            {
+              "id": "param-difficulty",
+              "name": "difficulty",
+              "value": "={{ $json.body.difficulty || 'medium' }}",
+              "type": "string"
+            },
+            {
+              "id": "param-knowledge",
+              "name": "knowledge_point",
+              "value": "={{ $json.body.knowledge_point }}",
+              "type": "string"
+            },
+            {
+              "id": "param-scenario",
+              "name": "scenario",
+              "value": "={{ $json.body.scenario }}",
+              "type": "string"
+            },
+            {
+              "id": "param-scenario-config",
+              "name": "scenario_config",
+              "value": "={{ $json.body.scenario_config }}",
+              "type": "object"
+            },
+            {
+              "id": "param-count",
+              "name": "question_count",
+              "value": "={{ $json.body.question_count || 1 }}",
+              "type": "number"
+            },
+            {
+              "id": "param-types",
+              "name": "question_types",
+              "value": "={{ $json.body.question_types || ['选择题'] }}",
+              "type": "array"
+            },
+            {
+              "id": "param-config",
+              "name": "question_config",
+              "value": "={{ $json.body.question_config || [] }}",
+              "type": "array"
+            },
+            {
+              "id": "param-ref-question",
+              "name": "reference_question",
+              "value": "={{ $json.body.reference_question }}",
+              "type": "object"
+            },
+            {
+              "id": "param-error-analysis",
+              "name": "error_analysis",
+              "value": "={{ $json.body.error_analysis || [] }}",
+              "type": "array"
+            },
+            {
+              "id": "meta-timestamp",
+              "name": "request_timestamp",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [-500, 0],
+      "id": "extract-params",
+      "name": "提取并验证参数"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "check-subject",
+              "leftValue": "={{ $json.subject }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "isNotEmpty"
+              }
+            },
+            {
+              "id": "check-grade",
+              "leftValue": "={{ $json.grade }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "isNotEmpty"
+              }
+            },
+            {
+              "id": "check-knowledge",
+              "leftValue": "={{ $json.knowledge_point }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "isNotEmpty"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [-300, 0],
+      "id": "validate-input",
+      "name": "参数验证"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "error-response",
+              "name": "response",
+              "value": "={{ {\"success\": false, \"error\": {\"code\": \"INVALID_INPUT\", \"message\": \"请求参数不完整\", \"details\": {\"missing_fields\": [\"subject\", \"grade\", \"knowledge_point\"]} } } }}",
+              "type": "object"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [0, -250],
+      "id": "error-response",
+      "name": "返回错误"
+    },
+    {
+      "parameters": {
+        "jsCode": "// 构建题型配置信息\nconst { question_count, question_types, question_config } = $input.item.json;\n\nlet questionConfigDetail = '';\n\nif (question_config && question_config.length > 0) {\n  const configDetails = question_config.map(q => \n    `生成${q.count}道${q.difficulty || '默认'}难度的${q.type}`\n  ).join('；');\n  questionConfigDetail = configDetails;\n} else if (question_types && question_types.length > 0) {\n  const types = question_types;\n  const count = question_count || 1;\n  const perType = Math.floor(count / types.length);\n  const remainder = count % types.length;\n  \n  const configDetails = types.map((type, i) => {\n    const typeCount = perType + (i < remainder ? 1 : 0);\n    return `${typeCount}道${type}`;\n  }).join('、');\n  \n  questionConfigDetail = `生成${configDetails}`;\n} else {\n  questionConfigDetail = `生成${question_count || 1}道选择题`;\n}\n\nreturn {\n  json: {\n    ...($input.item.json),\n    question_config_detail: questionConfigDetail\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-100, 0],
+      "id": "build-config",
+      "name": "构建题型配置"
+    },
+    {
+      "parameters": {
+        "jsCode": "// 构建生成提示词（简化版，支持多题型+场景）\nconst { subject, grade, difficulty, knowledge_point, question_config_detail, scenario, scenario_config, reference_question, error_analysis } = $input.item.json;\n\n// 格式化错误分析\nconst errorAnalysisText = error_analysis && error_analysis.length > 0\n  ? error_analysis.map((e, i) => `${i+1}. ${e.error_type}: ${e.description}`).join('\\n')\n  : '无';\n\n// 格式化参考题目\nconst refQuestionInfo = reference_question \n  ? `题目：${reference_question.content}\\n答案：${reference_question.answer}\\n知识点：${(reference_question.knowledge_points || []).join('、')}`\n  : '无';\n\n// 构建场景特定的提示词\nlet scenarioPrompt = '';\nif (scenario === 'quiz') {\n  scenarioPrompt = '\\n【场景：测验】诊断性评估，题目要有梯度，干扰项要能暴露常见错误。';\n} else if (scenario === 'practice') {\n   const targetSkill = scenario_config?.target_skill || knowledge_point;\n  scenarioPrompt = `\\n【场景：练习】聚焦于${targetSkill}，题目要有变化但核心相同，从易到难。`;\n} else if (scenario === 'exam') {\n  const totalScore = scenario_config?.total_score || 150;\n  scenarioPrompt = `\\n【场景：考试】满分${totalScore}分，难度分布合理（易30% 中50% 难20%），要有区分度。`;\n}\n\n// 简化的提示词模板\nconst prompt = `你是一位资深命题专家，精通${subject}教学，熟悉${grade}课程标准。\n\n【任务】生成符合要求的${subject}题目：\n1. 知识点：${knowledge_point}\n2. 难度：${difficulty}\n3. 题型配置：${question_config_detail}${scenarioPrompt}\n\n【参考题目】\\n${refQuestionInfo}\\n【学生错误分析】\\n${errorAnalysisText}\\n\n【输出格式】输出纯JSON格式：\n```json\n{\n  \"questions\": [\n    {\n      \"content\": \"题目内容\",\n      \"type\": \"题型\",\n      \"difficulty\": \"easy/medium/hard\",\n      \"knowledge_points\": [\"知识点1\", \"知识点2\"],\n      \"answer\": \"答案\",\n      \"analysis\": \"详细解析\",\n      \"explanation\": \"命题意图\",\n      \"trap_design\": {\n        \"trap_points\": [\"干扰项设计\"],\n        \"error_mapping\": [\"错误类型\"]\n      }\n    }\n  ]\n}\n```\n\n【题型专属字段】\\n选择题：添加 options {A: \"\", B: \"\", C: \"\", D: \"\"}，answer为A/B/C/D\\n填空题：添加 blank_count（数字），answer用分号分隔多个答案\\n解答题/计算题：添加 steps（数组），scoring_criteria {total: 数字}\\n证明题：添加 proof_outline，key_steps（数组）\\n判断题：answer为\"正确\"或\"错误\"\\n\\n【要求】\\n1. 根据题型只添加对应字段\\n2. 选择题4个选项互斥\\n3. 解析详细不能只给结论\\n4. 知识点准确无错误\\n5. 返回纯JSON，用\\\\`\\\\`json包裹`;\n\nreturn {\n  json: {\n    ...($input.item.json),\n    generator_prompt: prompt\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [100, 0],
+      "id": "build-generator-prompt",
+      "name": "构建生成提示词"
+    },
+    {
+      "parameters": {
+        "model": "doubao-seed-2.0-pro",
+        "messages": {
+          "messageValues": [
+            {
+              "role": "user",
+              "content": "={{ $json.generator_prompt }}"
+            }
+          ]
+        },
+        "options": {
+          "temperature": 0.7,
+          "maxTokens": 3000
+        }
+      },
+      "type": "CUSTOM.mind",
+      "typeVersion": 1,
+      "position": [300, 0],
+      "id": "generate-questions",
+      "name": "生成题目",
+      "credentials": {
+        "mindApi": {
+          "id": "Sr4mkJLovCgcq0Ys",
+          "name": "Mind account 7"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000
+    },
+    {
+      "parameters": {
+        "jsCode": "// 提取JSON响应\nconst response = $input.item.json.message?.content || $input.item.json.text || '';\n\nlet jsonMatch = response.match(/```json\\s*([\\s\\S]*?)\\s*```/);\nlet jsonContent = jsonMatch ? jsonMatch[1] : response;\n\nlet parsedData;\ntry {\n  parsedData = JSON.parse(jsonContent);\n} catch (e) {\n  const jsonStart = response.indexOf('{');\n  const jsonEnd = response.lastIndexOf('}');\n  if (jsonStart !== -1 && jsonEnd !== -1) {\n    jsonContent = response.substring(jsonStart, jsonEnd + 1);\n    parsedData = JSON.parse(jsonContent);\n  } else {\n    throw new Error('无法解析生成的题目JSON');\n  }\n}\n\nreturn {\n  json: {\n    ...($input.item.json),\n    generated_questions: parsedData.questions || [],\n    raw_generator_response: response,\n    generation_error: parsedData.error || null\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [500, 0],
+      "id": "parse-generator-response",
+      "name": "解析生成结果"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "check-error",
+              "leftValue": "={{ $json.generation_error }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "isEmpty"
+              }
+            },
+            {
+              "id": "check-questions",
+              "leftValue": "={{ $json.generated_questions }}",
+              "rightValue": "0",
+              "operator": {
+                "type": "number",
+                "operation": "larger"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [700, 0],
+      "id": "check-generation-success",
+      "name": "检查生成结果"
+    },
+    {
+      "parameters": {
+        "jsCode": "// 构建校验提示词\nconst { subject, grade, difficulty, knowledge_point, generated_questions } = $input.item.json;\n\nconst questionsText = JSON.stringify(generated_questions, null, 2);\nconst questionTypes = [...new Set(generated_questions.map(q => q.type))];\nconst typesText = questionTypes.join('、');\n\nconst prompt = `你是一位资深教育评估专家，精通${subject}教学，具备20年评估经验。\n\n【任务】对AI生成的${subject}题目进行质量校验，评估是否适合${grade}学生使用。\n注意：题目包含${typesText}等题型。\n\n【通用评估维度】\n1. 科学性（30%）：知识点准确、概念规范、答案验证\n2. 准确性（25%）：表述清晰、条件充分、逻辑严密\n3. 适切性（25%）：难度合适、知识点符合课标\n4. 完整性（20%）：要素齐全、解析详细\n\n【题型校验要点】\n选择题：4个选项、互斥、干扰合理、答案唯一\n填空题：空位置合理、答案确定\n解答题/计算题：步骤完整、评分标准合理\n证明题：逻辑严密、格式规范\n\n【待校验题目】\n${questionsText}\\n\n【输出格式】\n```json\n{\n  \"validation_result\": {\n    \"overall_score\": 85,\n    \"overall_status\": \"pass\",\n    \"dimension_scores\": {\n      \"scientific\": 90,\n      \"accuracy\": 85,\n      \"appropriateness\": 80,\n      \"completeness\": 85\n    },\n    \"issues\": [\n      {\n        \"dimension\": \"准确性\",\n        \"severity\": \"medium\",\n        \"description\": \"问题描述\",\n        \"suggestion\": \"修改建议\",\n        \"question_type\": \"选择题\"\n      }\n    ],\n    \"strengths\": [\"优点1\", \"优点2\"],\n    \"final_recommendation\": \"总体说明\"\n  }\n}\n```\n\n【问题严重程度】\n- critical：致命错误，不可用\n- major：重要问题，严重影响质量\n- minor：次要问题，可改进`;\n\nreturn {\n  json: {\n    ...($input.item.json),\n    validator_prompt: prompt\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [900, 0],
+      "id": "build-validator-prompt",
+      "name": "构建校验提示词"
+    },
+    {
+      "parameters": {
+        "model": "glm-4.7",
+        "messages": {
+          "messageValues": [
+            {
+              "role": "user",
+              "content": "={{ $json.validator_prompt }}"
+            }
+          ]
+        },
+        "options": {
+          "temperature": 0.3,
+          "maxTokens": 2000
+        }
+      },
+      "type": "CUSTOM.mind",
+      "typeVersion": 1,
+      "position": [1100, 0],
+      "id": "validate-questions",
+      "name": "校验题目质量",
+      "credentials": {
+        "mindApi": {
+          "id": "Sr4mkJLovCgcq0Ys",
+          "name": "Mind account 7"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// 解析校验结果\nconst response = $input.item.json.message?.content || $input.item.json.text || '';\n\nlet jsonMatch = response.match(/```json\\s*([\\s\\S]*?)\\s*```/);\nlet jsonContent = jsonMatch ? jsonMatch[1] : response;\n\nlet validationResult;\ntry {\n  const jsonStart = response.indexOf('{');\n  const jsonEnd = response.lastIndexOf('}');\n  if (jsonStart !== -1 && jsonEnd !== -1) {\n    jsonContent = response.substring(jsonStart, jsonEnd + 1);\n  }\n  validationResult = JSON.parse(jsonContent).validation_result;\n} catch (e) {\n  validationResult = {\n    overall_score: 0,\n    overall_status: 'reject',\n    final_recommendation: '校验结果解析失败：' + e.message\n  };\n}\n\nconst originalData = $input.item.json;\n\nreturn {\n  json: {\n    ...originalData,\n    validation_result: validationResult,\n    validation_passed: validationResult.overall_score >= 70,\n    validation_raw: response\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1300, 0],
+      "id": "parse-validation-result",
+      "name": "解析校验结果"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "check-validation-passed",
+              "leftValue": "={{ $json.validation_passed }}",
+              "rightValue": "true",
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1500, 0],
+      "id": "check-validation-passed",
+      "name": "检查校验是否通过"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "retry-count",
+              "name": "retry_count",
+              "value": "={{ ($json.retry_count || 0) + 1 }}",
+              "type": "number"
+            },
+            {
+              "id": "max-retries",
+              "name": "max_retries",
+              "value": "3",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [1700, 200],
+      "id": "increment-retry",
+      "name": "增加重试计数"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "check-retry-limit",
+              "leftValue": "={{ $json.retry_count }}",
+              "rightValue": "={{ $json.max_retries }}",
+              "operator": {
+                "type": "number",
+                "operation": "lt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1900, 200],
+      "id": "check-retry-limit",
+      "name": "检查重试次数"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "final-success",
+              "name": "response",
+              "value": "={\n  \"success\": true,\n  \"data\": {\n    \"questions\": {{ $json.generated_questions }},\n    \"validation\": {\n      \"passed\": {{ $json.validation_passed }},\n      \"score\": {{ $json.validation_result.overall_score }},\n      \"status\": \"{{ $json.validation_result.overall_status }}\",\n      \"issues\": {{ $json.validation_result.issues || [] }},\n      \"suggestions\": {{ $json.validation_result.issues?.filter(i => i.severity !== 'critical').map(i => i.suggestion) || [] }}\n    }\n  },\n  \"metadata\": {\n    \"generated_at\": \"{{ $now.toISO() }}\",\n    \"model\": \"doubao-seed-2.0-pro\",\n    \"validator_model\": \"glm-4.7\",\n    \"generation_time_ms\": {{ $now.toMillis() - $json.request_timestamp ? $now.toMillis() - new Date($json.request_timestamp).getTime() : 0 }},\n    \"retry_count\": {{ $json.retry_count || 0 }}\n  }\n}",
+              "type": "object"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [2100, 0],
+      "id": "format-success-response",
+      "name": "格式化成功响应"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "final-error",
+              "name": "response",
+              "value": "={\n  \"success\": false,\n  \"error\": {\n    \"code\": \"VALIDATION_FAILED\",\n    \"message\": \"题目质量未达标，已达到最大重试次数\",\n    \"details\": {\n      \"last_validation_score\": {{ $json.validation_result.overall_score }},\n      \"recommendation\": \"{{ $json.validation_result.final_recommendation }}\",\n      \"issues\": {{ $json.validation_result.issues || [] }}\n    }\n  }\n}",
+              "type": "object"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [2100, 400],
+      "id": "format-failed-response",
+      "name": "格式化失败响应"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook接收请求": {
+      "main": [
+        [
+          {
+            "node": "提取并验证参数",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "提取并验证参数": {
+      "main": [
+        [
+          {
+            "node": "参数验证",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "参数验证": {
+      "main": [
+        [
+          {
+            "node": "构建题型配置",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "返回错误",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "构建题型配置": {
+      "main": [
+        [
+          {
+            "node": "构建生成提示词",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "构建生成提示词": {
+      "main": [
+        [
+          {
+            "node": "生成题目",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "生成题目": {
+      "main": [
+        [
+          {
+            "node": "解析生成结果",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "解析生成结果": {
+      "main": [
+        [
+          {
+            "node": "检查生成结果",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "检查生成结果": {
+      "main": [
+        [
+          {
+            "node": "构建校验提示词",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "返回错误",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "构建校验提示词": {
+      "main": [
+        [
+          {
+            "node": "校验题目质量",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "校验题目质量": {
+      "main": [
+        [
+          {
+            "node": "解析校验结果",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "解析校验结果": {
+      "main": [
+        [
+          {
+            "node": "检查校验是否通过",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "检查校验是否通过": {
+      "main": [
+        [
+          {
+            "node": "格式化成功响应",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "增加重试计数",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "增加重试计数": {
+      "main": [
+        [
+          {
+            "node": "检查重试次数",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "检查重试次数": {
+      "main": [
+        [
+          {
+            "node": "构建生成提示词",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "格式化失败响应",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "optimized-v2.1-fixed",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "f9c5af66569f69179684c38f59102e50a5f7f957c85a29105bfa13e4043a12b6"
+  },
+  "id": "ai-question-optimized-v2.1",
+  "tags": []
+}
